@@ -4,9 +4,12 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static("public"));
 
-const MODEL = "gemini-3.5-flash-lite";
+const MODEL = "gemini-2.5-flash-lite";
 
 async function askAI(system, user) {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error("GEMINI_API_KEY is missing. Add it to your .env file.");
+  }
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
     {
@@ -25,7 +28,12 @@ async function askAI(system, user) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error?.message || "AI request failed");
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  return JSON.parse(text.replace(/```json|```/g, "").trim());
+  try {
+    return JSON.parse(text.replace(/```json|```/g, "").trim());
+  } catch (err) {
+    console.error("AI returned non-JSON:", text);
+    throw new Error("AI response was not valid JSON. Please try again.");
+  }
 }
 
 function route(path, handler) {
@@ -33,6 +41,7 @@ function route(path, handler) {
     try {
       res.json(await handler(req.body));
     } catch (e) {
+      console.error(path, "->", e);
       res.status(e.status || 500).json({ error: e.message });
     }
   });
