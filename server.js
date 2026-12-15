@@ -5,23 +5,25 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.static("public"));
 
 async function askAI(system, user) {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: process.env.MODEL || "claude-sonnet-4-6",
-      max_tokens: 1500,
-      system,
-      messages: [{ role: "user", content: user }],
-    }),
-  });
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": process.env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        generationConfig: { responseMimeType: "application/json" },
+      }),
+    }
+  );
   const data = await res.json();
   if (!res.ok) throw new Error(data.error?.message || "AI request failed");
-  const text = data.content.map((b) => b.text || "").join("");
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
   return JSON.parse(text.replace(/```json|```/g, "").trim());
 }
 
