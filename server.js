@@ -4,7 +4,7 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static("public"));
 
-const MODEL = "gemini-2.5-flash-lite";
+const MODEL = "gemini-3.5-flash-lite";
 
 async function askAI(system, user) {
   if (!process.env.GEMINI_API_KEY) {
