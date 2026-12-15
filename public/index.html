@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Career Prep Assistant</title>
+<style>
+:root{--bg:#f7f8fa;--ink:#16202e;--mute:#5c6b7e;--line:#dde2ea;--accent:#1f5eff;--good:#18794e;--warn:#b4540a;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1621;--ink:#e8edf5;--mute:#93a1b5;--line:#273244;--accent:#6b97ff;--good:#4cc38a;--warn:#f0a15e;--card:#172131}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.7rem;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 24px}
+label{display:block;font-weight:600;margin:16px 0 6px}
+input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+textarea{min-height:220px}
+button{margin-top:16px;padding:12px 20px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600}
+button:disabled{opacity:.6}
+#result{margin-top:28px}
+.score{display:flex;align-items:baseline;gap:8px;border-top:2px solid var(--ink);padding-top:14px}
+.score b{font-size:3.4rem;line-height:1}
+h2{font-size:1.05rem;margin:22px 0 6px}
+li{margin:4px 0}
+.good h2{color:var(--good)}.warn h2{color:var(--warn)}
+.err{color:#c0392b;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Career Prep Assistant</h1>
+<p class="lead">Paste your resume and see what to fix before you apply.</p>
+<label for="role">Target role</label>
+<input id="role" value="Software Engineer (fresher)">
+<label for="resume">Resume text</label>
+<textarea id="resume" placeholder="Paste your resume here"></textarea>
+<button id="go">Analyze resume</button>
+<div id="error" class="err"></div>
+<section id="result"></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const list = (a) => "<ul>" + (a || []).map((i) => `<li>${esc(i)}</li>`).join("") + "</ul>";
+$("go").onclick = async () => {
+  $("error").textContent = "";
+  $("result").innerHTML = "";
+  $("go").disabled = true;
+  $("go").textContent = "Analyzing...";
+  try {
+    const r = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resume: $("resume").value, role: $("role").value }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("result").innerHTML = `<div class="score"><b>${esc(d.score)}</b><span>/ 100</span></div>
+      <p>${esc(d.summary)}</p>
+      <div class="good"><h2>Strengths</h2>${list(d.strengths)}</div>
+      <div class="warn"><h2>Missing skills</h2>${list(d.missing_skills)}</div>
+      <h2>What to do next</h2>${list(d.tips)}`;
+  } catch (e) {
+    $("error").textContent = e.message || "Something went wrong.";
+  } finally {
+    $("go").disabled = false;
+    $("go").textContent = "Analyze resume";
+  }
+};
+</script>
+</body>
+</html>
